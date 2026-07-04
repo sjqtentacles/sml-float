@@ -13,6 +13,15 @@ plus `Math.pow`, so it is exact and **byte-identical under MLton and Poly/ML**.
 Subnormals, signed zero, ±∞ and NaN are all handled. No FFI, no `Pack*`, no
 dependencies.
 
+## Installation
+
+```
+smlpkg add github.com/sjqtentacles/sml-float
+smlpkg sync
+```
+
+No dependencies; Basis library only.
+
 ## Usage
 
 ```sml
