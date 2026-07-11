@@ -68,6 +68,25 @@ between the compilers). Reals are compared in the test suite with an explicit
 tolerance — never `Real.toString`. So `make test` and `make test-poly` produce
 byte-identical output.
 
+## Example
+
+`make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
+round-trips pi through every width/byte-order combination and encodes/decodes
++inf, -inf, and NaN (output is byte-identical under MLton and Poly/ML):
+
+```
+Float codec demo
+encodeF32Le pi          = db 0f 49 40
+decodeF32Le round-trip  = 3.141593
+encodeF64Le/decode      = 11 2d 44 54 fb 21 09 40 -> 3.141592653590
+f16 round-trip of 1.5   = 00 3e -> 1.5000
+bf16 round-trip of pi   = 49 40 -> 3.1406
+big-endian f32 of pi    = 40 49 0f db -> 3.141593
++inf round-trip via f32 = +inf
+-inf round-trip via f32 = -inf
+NaN  round-trip via f32 = NaN
+```
+
 ## Testing
 
 ```
