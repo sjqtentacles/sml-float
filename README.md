@@ -58,6 +58,8 @@ val encodeBf16Le : real -> Word8Vector.vector         (* ... and *Be variants   
 
 `decode*` raises `Subscript` if the bytes are not present at the offset.
 `f16`/`bf16` encoders saturate to ±∞ on overflow.
+Every NaN encodes to the positive quiet NaN (`7E00`, `7FC0`, `7FC00000`,
+`7FF8000000000000`), whatever its sign on the host.
 
 ## Determinism
 
@@ -95,7 +97,7 @@ make test-poly  # Poly/ML
 make all-tests  # both
 ```
 
-45 assertions, green on MLton and Poly/ML with byte-identical output, against
+65 assertions, green on MLton and Poly/ML with byte-identical output, against
 textbook IEEE-754 bit patterns (`1.0 = 0x3F800000`, `π = 0x40490FDB`, subnormals,
 ±∞, NaN) plus round-trips.
 

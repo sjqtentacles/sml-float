@@ -56,6 +56,34 @@ struct
       val () = check "-2.0"             (nearAbs tiny (F.decodeF64Be (vec [0xC0,0,0,0,0,0,0,0], 0), ~2.0))
       val () = check "LE 1.0"           (nearAbs tiny (F.decodeF64Le (vec [0,0,0,0,0,0,0xF0,0x3F], 0), 1.0))
 
+      (* Exact patterns whose low mantissa word has bit 31 set (it does not fit
+         a 32-bit int), plus the last value below that. *)
+      fun f64Is (bs, x) =
+          (Real.== (F.decodeF64Be (vec bs, 0), x)
+           andalso Real.== (F.decodeF64Le (vec (List.rev bs), 0), x))
+          handle Overflow => false
+      val () = check "0.1 = 0x3FB999999999999A"
+                     (f64Is ([0x3F,0xB9,0x99,0x99,0x99,0x99,0x99,0x9A], 0.1))
+      val () = check "1/3 = 0x3FD5555555555555"
+                     (f64Is ([0x3F,0xD5,0x55,0x55,0x55,0x55,0x55,0x55], 1.0 / 3.0))
+      val () = check "low word 0x7FFFFFFF"
+                     (f64Is ([0x3F,0xF0,0,0,0x7F,0xFF,0xFF,0xFF],
+                             1.0 + 2147483647.0 / 4503599627370496.0))
+      val () = check "low word 0x80000000"
+                     (f64Is ([0x3F,0xF0,0,0,0x80,0,0,0], 1.0 + 1.0 / 2097152.0))
+      val () = check "max finite = 0x7FEFFFFFFFFFFFFF"
+                     (f64Is ([0x7F,0xEF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF],
+                             (2.0 - Math.pow (2.0, ~52.0)) * Math.pow (2.0, 1023.0)))
+      val () = check "max subnormal = 0x000FFFFFFFFFFFFF"
+                     (f64Is ([0,0x0F,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF],
+                             Math.pow (2.0, ~1022.0) - Math.pow (2.0, ~1074.0)))
+      val () = check "NaN with only low payload bits"
+                     (Real.isNan (F.decodeF64Be (vec [0x7F,0xF0,0,0,0x80,0,0,0], 0))
+                      handle Overflow => false)
+      val () = check "f64 0.1 round-trips exactly"
+                     (Real.== (F.decodeF64Le (F.encodeF64Le 0.1, 0), 0.1)
+                      handle Overflow => false)
+
       (* ---- f16 (half) decode ---- *)
       val () = section "f16 decode"
       val () = check "1.0 = 0x3C00"  (nearAbs tiny (F.decodeF16Be (vec [0x3C,0x00], 0), 1.0))
@@ -87,6 +115,19 @@ struct
       val () = checkIntList "encodeF64Be 1.0"  ([0x3F,0xF0,0,0,0,0,0,0], bytesOf (F.encodeF64Be 1.0))
       val () = checkIntList "encodeF16Be 1.0"  ([0x3C,0x00], bytesOf (F.encodeF16Be 1.0))
       val () = checkIntList "encodeBf16Be 1.0" ([0x3F,0x80], bytesOf (F.encodeBf16Be 1.0))
+
+      (* the same bytes for a NaN of either sign *)
+      val nan = F.decodeF32Be (vec [0x7F,0xC0,0,0], 0)
+      val nans = [Real.copySign (nan, 1.0), Real.copySign (nan, ~1.0)]
+      fun nanIs name (bs, enc) =
+          List.app (fn n => checkIntList name (bs, bytesOf (enc n))) nans
+      val () = nanIs "encodeF16Be NaN"  ([0x7E,0x00], F.encodeF16Be)
+      val () = nanIs "encodeBf16Be NaN" ([0x7F,0xC0], F.encodeBf16Be)
+      val () = nanIs "encodeF32Be NaN"  ([0x7F,0xC0,0,0], F.encodeF32Be)
+      val () = nanIs "encodeF32Le NaN"  ([0,0,0xC0,0x7F], F.encodeF32Le)
+      val () = nanIs "encodeF64Be NaN"  ([0x7F,0xF8,0,0,0,0,0,0], F.encodeF64Be)
+      val () = checkIntList "encodeF32Be -0.0 keeps its sign" ([0x80,0,0,0], bytesOf (F.encodeF32Be (~0.0)))
+      val () = checkIntList "encodeF32Be -inf keeps its sign" ([0xFF,0x80,0,0], bytesOf (F.encodeF32Be Real.negInf))
 
       (* ---- round-trip decode(encode x) ~= x ---- *)
       val () = section "round-trip"
