@@ -47,3 +47,53 @@ val () = print ("big-endian f32 of pi    = " ^ bytesToHex f32be ^ " -> "
 val () = print ("+inf round-trip via f32 = " ^ classify (Fl.decodeF32Le (Fl.encodeF32Le (1.0 / 0.0), 0)) ^ "\n")
 val () = print ("-inf round-trip via f32 = " ^ classify (Fl.decodeF32Le (Fl.encodeF32Le (~1.0 / 0.0), 0)) ^ "\n")
 val () = print ("NaN  round-trip via f32 = " ^ classify (Fl.decodeF32Le (Fl.encodeF32Le (0.0 / 0.0), 0)) ^ "\n")
+
+(* ---- format and byte order as values ---- *)
+
+fun pad n s = StringCvt.padRight #" " n s
+val formats = [Fl.F16, Fl.BF16, Fl.F32, Fl.F64]
+
+val () = print "\nFormat as a value: 0.1 at each width (big-endian)\n"
+val () =
+  List.app (fn fmt =>
+    let val b = Fl.encode (fmt, Fl.BE) 0.1
+    in print (pad 5 (Fl.formatName fmt) ^ pad 24 (bytesToHex b) ^ "-> "
+              ^ fmtR 9 (Fl.decode (fmt, Fl.BE) (b, 0))
+              ^ "  exact: " ^ Bool.toString (Fl.fits fmt 0.1) ^ "\n")
+    end) formats
+
+(* ---- bulk: a whole buffer in one call ---- *)
+
+val samples = Vector.fromList [0.0, 0.25, ~0.5, 1.0, 1.0 / 3.0]
+val packed = Fl.encodeMany (Fl.F32, Fl.LE) samples
+val unpacked = Fl.decodeMany (Fl.F32, Fl.LE) (Word8VectorSlice.full packed)
+val () = print ("\nencodeMany f32 LE, 5 values = " ^ Int.toString (Word8Vector.length packed)
+                ^ " bytes\n")
+val () = print ("decodeMany                  = "
+                ^ String.concatWith " " (List.map (fmtR 6) (Vector.foldr (op ::) [] unpacked))
+                ^ "\n")
+val () = print ("decodeOpt f64 at byte 16    = "
+                ^ (case Fl.decodeOpt (Fl.F64, Fl.LE) (packed, 16) of
+                     NONE => "NONE (only 4 bytes left)"
+                   | SOME x => fmtR 6 x) ^ "\n")
+
+(* ---- bit patterns and precision ---- *)
+
+fun hex32 w = StringCvt.padLeft #"0" 8 (Word32.toString w)
+val (hi, lo) = Fl.toBits64 0.1
+val () = print ("\ntoBits32 1.0                = " ^ hex32 (Fl.toBits32 1.0) ^ "\n")
+val () = print ("toBits64 0.1                = " ^ hex32 hi ^ " " ^ hex32 lo ^ "\n")
+val () = print ("fromBits16 0x3E00           = " ^ fmtR 4 (Fl.fromBits16 0wx3E00) ^ "\n")
+val () = print ("shortestFormat 1.5 / 100000.0 / 0.1 = "
+                ^ String.concatWith " / "
+                    (List.map (Fl.formatName o Fl.shortestFormat) [1.5, 100000.0, 0.1]) ^ "\n")
+(* exponents rather than reals: ulp is a power of two *)
+fun log2 x =
+  let val e = #exp (Real.toManExp x) - 1
+  in if e < 0 then "-" ^ Int.toString (~ e) else Int.toString e end
+val () =
+  List.app (fn fmt =>
+    print (pad 5 (Fl.formatName fmt) ^ "ulp at 1.0 = 2^" ^ log2 (Fl.ulp fmt 1.0)
+           ^ ", smallest subnormal = 2^" ^ log2 (Fl.minSubnormal fmt)
+           ^ ", nextUp 1.0 - 1.0 = 2^" ^ log2 (Fl.nextUp fmt 1.0 - 1.0) ^ "\n"))
+    formats

@@ -143,6 +143,9 @@ struct
       val () = check "f16 1.5"       (rtF16 1.5)
       val () = check "f16 -0.25"     (rtF16 ~0.25)
       val () = check "bf16 100.0"    (rtBf16 100.0)
+
+      (* format-as-value API, bulk codecs, exact tables and laws *)
+      val () = FormatTests.run ()
     in
       Harness.run ()
     end
